@@ -1,0 +1,12 @@
+{
+  // Production build (`npm run build`): compiles ONLY src/ into dist/.
+  // Tests, the seed script and the Vitest config are not part of the shipped app.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // rootDir = "the top folder of the input". With src as root, src/index.ts → dist/index.js
+    // (not dist/src/index.js), which is what `npm start` (node dist/index.js) expects.
+    "rootDir": "src"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

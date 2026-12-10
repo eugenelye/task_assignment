@@ -1,0 +1,119 @@
+// ─── Generator ───────────────────────────────────────────────────────────────
+// Tells Prisma to generate a TypeScript/JavaScript client library.
+// This becomes the @prisma/client package we import in our code.
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ─── Datasource ──────────────────────────────────────────────────────────────
+// Tells Prisma we are using PostgreSQL.
+// The connection string is read from the DATABASE_URL environment variable
+// in our .env file — never hardcoded here.
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Skill ───────────────────────────────────────────────────────────────────
+// Represents a skill (e.g. Frontend, Backend).
+// Shared across developers and tasks — not unique to one person.
+model Skill {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(100)
+
+  // Relations — a skill can belong to many developers and many tasks
+  developerSkills DeveloperSkill[]
+  taskSkills      TaskSkill[]
+
+  @@map("skills") // PostgreSQL table name
+}
+
+// ─── Developer ───────────────────────────────────────────────────────────────
+// Represents a developer (e.g. Alice, Bob, Carol, Dave).
+model Developer {
+  id   Int    @id @default(autoincrement())
+  name String @db.VarChar(100)
+
+  // Relations — a developer can have many skills and many tasks assigned
+  developerSkills DeveloperSkill[]
+  tasks           Task[]
+
+  @@map("developers")
+}
+
+// ─── DeveloperSkill ──────────────────────────────────────────────────────────
+// Join table for the many-to-many relationship between Developer and Skill.
+// Each row = one developer has one skill.
+// E.g. Carol has two rows: one for Frontend, one for Backend.
+model DeveloperSkill {
+  developerId Int @map("developer_id")
+  skillId     Int @map("skill_id")
+
+  // Foreign keys — link back to the Developer and Skill tables
+  developer Developer @relation(fields: [developerId], references: [id], onDelete: Cascade)
+  skill     Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  // Composite primary key — the combination of both IDs must be unique
+  // (a developer cannot have the same skill twice)
+  @@id([developerId, skillId])
+  @@map("developer_skills")
+}
+
+// ─── Task ────────────────────────────────────────────────────────────────────
+// The main entity. Represents a piece of work to be done.
+// Can be a top-level task (parentId = null) or a subtask (parentId = another task's id).
+model Task {
+  id     Int    @id @default(autoincrement())
+  title  String
+
+  // Status of the task: "To-do", "In-progress" or "Done".
+  // Allowed values are enforced by the Zod enum in src/controllers/tasks.ts
+  // (the column itself is a plain VARCHAR with no DB-level constraint).
+  status String @default("To-do") @db.VarChar(20)
+
+  // The developer assigned to this task. Nullable — task can be unassigned.
+  // onDelete: SetNull means if the developer is deleted, this becomes null
+  // (task stays, just unassigned)
+  developerId Int?       @map("developer_id")
+  developer   Developer? @relation(fields: [developerId], references: [id], onDelete: SetNull)
+
+  // Tracks whether the LLM has finished identifying skills for this task.
+  // "ready"       — skills are known (either user-provided or LLM has finished)
+  // "identifying" — LLM is running in the background right now
+  // "failed"      — LLM call failed; task still exists but skills are unknown
+  skillsStatus String @default("ready") @map("skills_status") @db.VarChar(20)
+
+  // Self-referential relationship for subtasks (added in Part 4).
+  // parentId = null  → this is a top-level task
+  // parentId = X     → this is a subtask of task X
+  // onDelete: Cascade means if a parent task is deleted, all its subtasks
+  // are automatically deleted too
+  parentId Int?  @map("parent_id")
+  parent   Task? @relation("TaskSubtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks Task[] @relation("TaskSubtasks")
+
+  // Relations
+  taskSkills TaskSkill[]
+
+  // Timestamps — automatically managed by Prisma
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Index on parent_id so queries like "find all subtasks of task X" are fast
+  @@index([parentId], map: "tasks_parent_id_idx")
+  @@map("tasks")
+}
+
+// ─── TaskSkill ───────────────────────────────────────────────────────────────
+// Join table for the many-to-many relationship between Task and Skill.
+// Each row = one task requires one skill.
+model TaskSkill {
+  taskId  Int @map("task_id")
+  skillId Int @map("skill_id")
+
+  task  Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, skillId])
+  @@map("task_skills")
+}

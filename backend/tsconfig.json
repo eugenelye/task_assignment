@@ -1,0 +1,20 @@
+{
+  // Base config — used by the editor (VS Code) and by `npm run typecheck`.
+  // It covers ALL our TypeScript: app code, tests, the eval scripts, the seed script and the Vitest config,
+  // so type mistakes anywhere are caught. It never emits files (see tsconfig.build.json).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "outDir": "dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*", "tests/**/*", "evals/**/*.ts", "prisma/**/*.ts", "vitest.config.mts"],
+  "exclude": ["node_modules", "dist"]
+}
