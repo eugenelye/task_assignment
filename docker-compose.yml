@@ -1,0 +1,66 @@
+# Runs the whole app:  docker compose up --build   →   http://localhost:3000
+#
+#   browser ──► frontend (nginx :80) ──/api/──► backend (Node :3001) ──► db (Postgres :5432)
+#
+# Start order (healthchecks): db healthy → backend healthy → frontend.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: htx_db
+    ports:
+      # Published so local development and the tests (npm run dev / npm test on the Mac)
+      # can reach the database. The containers themselves talk over Docker's network.
+      # 127.0.0.1 = reachable only from this computer (not from others on the same Wi-Fi).
+      # DB_PORT lets you pick another host port if a local Postgres already uses 5432.
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      # Named volume: the data survives `docker compose down` (removed only with `down -v`)
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1 checks over TCP: on first start the image runs a temporary
+      # socket-only server to create the database; a socket check could pass during it.
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d htx_db -h 127.0.0.1']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    # GEMINI_API_KEY comes from backend/.env — the same file used in development.
+    # required: false → if the file doesn't exist, compose still starts and the backend
+    # falls back to the mock LLM provider (with a warning in its log).
+    env_file:
+      - path: ./backend/.env
+        required: false
+    # `environment` WINS over env_file: inside Docker the database host is the service
+    # name "db", not "localhost" (localhost would be the backend container itself).
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/htx_db
+      PORT: '3001'
+      NODE_ENV: production
+    depends_on:
+      db:
+        condition: service_healthy # wait until Postgres accepts connections
+    # No `ports:` — the backend is only reachable through the frontend's /api proxy.
+    # init: Docker's tiny init (tini) runs as PID 1: it forwards the stop signal to node
+    # (graceful shutdown in src/index.ts) and cleans up finished helper processes
+    # (npx/tsx at start-up) that node, as PID 1, would leave behind as zombies.
+    init: true
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      # Host port 3000 by default; override if it's taken, e.g. FRONTEND_PORT=8080 docker compose up
+      - '${FRONTEND_PORT:-3000}:80'
+    depends_on:
+      backend:
+        condition: service_healthy # wait until /api/health answers
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

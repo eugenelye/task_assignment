@@ -1,0 +1,7 @@
+# Not copied into the build: dependencies are installed fresh inside the image,
+# and dist/ is rebuilt there.
+node_modules
+dist
+*.log
+.env
+.env.*
