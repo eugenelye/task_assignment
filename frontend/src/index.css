@@ -1,0 +1,11 @@
+/* Tailwind's three layers: base (reset), components, utilities (the classes we use) */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* App-wide defaults: soft grey canvas, dark slate text, smoother font rendering */
+  body {
+    @apply bg-canvas text-slate-800 antialiased;
+  }
+}

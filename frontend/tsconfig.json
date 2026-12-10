@@ -1,0 +1,19 @@
+{
+  // TypeScript settings for the frontend. Vite compiles the code; tsc only type-checks it.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],   // DOM = browser APIs (document, window, fetch…)
+    "module": "ESNext",
+    "moduleResolution": "bundler",             // resolve imports the way Vite (a bundler) does
+    "jsx": "react-jsx",                        // JSX without needing `import React` in every file
+    "strict": true,
+    "noEmit": true,                            // never write .js files — Vite does the building
+    "isolatedModules": true,                   // each file must compile on its own (required by Vite)
+    "skipLibCheck": true,
+    "noUnusedLocals": true,                    // flag variables/imports that are never used
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["vite/client"]                   // types for Vite extras, e.g. import.meta.env
+  },
+  "include": ["src", "vite.config.ts"]
+}
